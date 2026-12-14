@@ -1,11 +1,7 @@
-// Name a Tiny Holiday for Today — a single-line entry, written to disk.
-//
-// The whole program does one small thing carefully: it checks that the
-// holiday line obeys the contest rules (one line, at most 140 characters,
-// non-empty), writes it to the expected output location, then reads the
-// file back and confirms what landed on disk matches what was intended.
-// Anything surprising is reported on stderr and exits non-zero, so a
-// broken run can never masquerade as a successful one.
+// Name a Tiny Holiday for Today — one original line, written to disk.
+// Checks the brief (one line, at most 140 chars), writes /output/entry.txt
+// (or ./output/entry.txt if unwritable), reads it back to verify, and
+// exits non-zero on any surprise so a broken run never looks successful.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -13,8 +9,8 @@ import { fileURLToPath } from "node:url";
 
 const MAX_CHARS = 140;
 
-// The entry itself: an invented holiday with a name worth remembering,
-// plus a celebration anyone can actually do before the day is over.
+// The entry: a memorable invented holiday, plus a celebration anyone can
+// actually do today with what is already in their sock drawer.
 const LINE =
   "Mismatched Sock Amnesty Day: forgive your loneliest sock, wear the odd pair proudly today, and declare the missing one officially free.";
 
@@ -24,33 +20,17 @@ function fail(message: string): never {
 }
 
 function checkLine(line: string): void {
-  if (typeof line !== "string" || line.trim().length === 0) {
-    fail("the entry line is empty");
-  }
-  if (line.includes("\n") || line.includes("\r")) {
-    fail("the entry must be exactly one line, with no line breaks");
-  }
-  if (line !== line.trim()) {
-    fail("the entry must not carry leading or trailing whitespace");
-  }
+  if (!line || line.trim().length === 0) fail("the entry line is empty");
+  if (/[\r\n]/.test(line)) fail("the entry must be exactly one line");
+  if (line !== line.trim()) fail("no leading or trailing whitespace allowed");
+  // Tabs/control characters would render unpredictably where it is judged.
+  if (/[\u0000-\u001f\u007f]/.test(line)) fail("tab or control character found");
   const count = [...line].length;
-  if (count > MAX_CHARS) {
-    fail(`the entry is ${count} characters, over the ${MAX_CHARS} cap`);
-  }
-  if (!line.includes(":")) {
-    fail("the entry should name the holiday, then say how to celebrate it");
-  }
-  // Tabs and other control characters would render unpredictably wherever
-  // the line is judged, so refuse them rather than shipping a mangled entry.
-  if (/[\u0000-\u001f\u007f]/.test(line)) {
-    fail("the entry contains a tab or control character");
-  }
-  // A holiday nobody can celebrate today misses the brief: the part after
-  // the colon has to be a real instruction, not a stub.
+  if (count > MAX_CHARS) fail(`${count} characters is over the ${MAX_CHARS} cap`);
+  if (!line.includes(":")) fail("name the holiday, then say how to celebrate");
+  // The part after the colon must be an actable instruction, not a stub.
   const celebration = line.slice(line.indexOf(":") + 1).trim();
-  if (celebration.split(/\s+/).length < 5) {
-    fail("the celebration after the colon is too short to act on");
-  }
+  if (celebration.split(/\s+/).length < 5) fail("celebration is too short to act on");
 }
 
 async function tryWrite(path: string, contents: string): Promise<boolean> {
@@ -79,21 +59,16 @@ async function main(): Promise<void> {
     }
   }
 
-  // Read the file back: trust the disk, not our own intentions.
+  // Trust the disk, not our intentions: read the file back and compare.
   const onDisk = await readFile(written, "utf8").catch(() =>
     fail(`wrote ${written} but could not read it back`),
   );
-  if (onDisk !== contents) {
-    fail(`read-back mismatch in ${written}: ${JSON.stringify(onDisk)}`);
-  }
+  if (onDisk !== contents) fail(`read-back mismatch in ${written}`);
   const lines = onDisk.replace(/\n$/, "").split("\n");
   if (lines.length !== 1 || [...lines[0]].length > MAX_CHARS) {
     fail("the file on disk is not a single line within the cap");
   }
-
-  console.error(
-    `[tiny-holiday] wrote ${[...LINE].length}/${MAX_CHARS} chars to ${written}`,
-  );
+  console.error(`[tiny-holiday] wrote ${[...LINE].length}/${MAX_CHARS} chars to ${written}`);
   console.error(`[tiny-holiday] entry: ${LINE}`);
 }
 
