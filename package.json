@@ -1,0 +1,1 @@
+{"description":"Name a Tiny Holiday for Today — a one-line make.fun bounty entry written to /output/entry.txt","engines":{"node":">=22"},"license":"MIT","main":"main.ts","name":"u-jefflie-name-a-tiny-holiday-for-today-78da6df6","scripts":{"start":"node main.ts"},"type":"module","version":"1.0.0"}
